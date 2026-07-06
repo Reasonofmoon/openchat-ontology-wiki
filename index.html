@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenChat Ontology Wiki</title>
+  <meta name="description" content="카카오 오픈채팅 대화를 익명화된 기사, 이미지 프롬프트, 관계도, LLM Wiki 노드로 렌더링하는 정적 MVP.">
+  <style>
+    :root {
+      --ink: #172026;
+      --muted: #5d6872;
+      --line: #d7ddd8;
+      --paper: #f7f5ef;
+      --panel: #ffffff;
+      --soft: #eef3ef;
+      --green: #2f6f61;
+      --blue: #315f8f;
+      --gold: #b88a31;
+      --red: #9b4d3d;
+      --shadow: 0 12px 30px rgba(23, 32, 38, .1);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      line-height: 1.55;
+    }
+
+    button, textarea { font: inherit; }
+    button {
+      min-height: 42px;
+      border: 1px solid var(--ink);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      background: var(--ink);
+      color: white;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--ink);
+    }
+    button:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(184, 138, 49, .45);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+    }
+
+    .control {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: auto;
+      padding: 28px;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--green);
+      color: white;
+      font-weight: 900;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 0; font-size: 1.35rem; line-height: 1.2; }
+    .sub { color: var(--muted); font-size: .92rem; }
+
+    textarea {
+      width: 100%;
+      min-height: 330px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: #fbfcfa;
+      color: var(--ink);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .meter {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px;
+      background: var(--soft);
+    }
+    .metric b {
+      display: block;
+      font-size: 1.35rem;
+    }
+    .metric span {
+      color: var(--muted);
+      font-size: .78rem;
+    }
+
+    main { padding: 28px clamp(18px, 4vw, 48px) 56px; }
+    .topline {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    .topline h2 { margin-bottom: 4px; font-size: clamp(1.8rem, 4vw, 3.1rem); line-height: 1.05; }
+    .status {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: var(--panel);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(280px, .72fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .section {
+      margin-bottom: 18px;
+      padding: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .section h3 {
+      margin-bottom: 12px;
+      font-size: 1rem;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    .articles {
+      display: grid;
+      gap: 12px;
+    }
+    .article {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: #fbfcfa;
+    }
+    .article strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 1.05rem;
+    }
+    .article footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 4px 9px;
+      background: var(--soft);
+      color: var(--muted);
+      font-size: .8rem;
+      font-weight: 700;
+    }
+
+    .entity-list, .prompt-list {
+      display: grid;
+      gap: 8px;
+    }
+    .entity, .prompt {
+      border-left: 4px solid var(--blue);
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: #fbfcfa;
+    }
+    .entity[data-type="tool"] { border-left-color: var(--green); }
+    .entity[data-type="concept"] { border-left-color: var(--gold); }
+    .entity[data-type="project"] { border-left-color: var(--red); }
+    .entity b, .prompt b { display: block; }
+    .entity small, .prompt small { color: var(--muted); }
+
+    .graph-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fbfcfa;
+    }
+    svg { display: block; min-width: 680px; width: 100%; height: 430px; }
+    .edge { stroke: #9aa5ad; stroke-width: 1.3; }
+    .node text { font-size: 12px; font-weight: 800; fill: var(--ink); }
+    .node circle { stroke: white; stroke-width: 3; }
+
+    .wiki-node {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px;
+      background: #fbfcfa;
+    }
+    .wiki-node code {
+      white-space: pre-wrap;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: .82rem;
+    }
+
+    @media (max-width: 920px) {
+      .shell { grid-template-columns: 1fr; }
+      .control {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .grid { grid-template-columns: 1fr; }
+      .topline { align-items: start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="control" aria-label="대화 입력">
+      <div class="brand">
+        <div class="mark">OW</div>
+        <div>
+          <h1>OpenChat Ontology Wiki</h1>
+          <p class="sub">오픈채팅 로그를 기사, 이미지, 관계도, LLM Wiki로 변환합니다.</p>
+        </div>
+      </div>
+      <label for="chatInput"><b>대화 로그</b></label>
+      <textarea id="chatInput" spellcheck="false"></textarea>
+      <div class="actions">
+        <button id="loadSample" type="button" class="secondary">샘플 불러오기</button>
+        <button id="analyze" type="button">분석 실행</button>
+      </div>
+      <p class="sub">MVP에서는 모든 처리가 브라우저 안에서만 실행됩니다. 서버 업로드, 자동 수집, 계정 연동은 없습니다.</p>
+      <div class="meter" aria-label="분석 지표">
+        <div class="metric"><b id="messageCount">0</b><span>messages</span></div>
+        <div class="metric"><b id="entityCount">0</b><span>entities</span></div>
+        <div class="metric"><b id="edgeCount">0</b><span>edges</span></div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="topline">
+        <div>
+          <h2>대화가 지식 지도로 바뀌는 작업대</h2>
+          <p class="sub">토픽을 기사로 묶고, 엔티티를 위키 노드로 고정하고, 관계를 그래프로 렌더링합니다.</p>
+        </div>
+        <div id="status" class="status">대기 중</div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <section class="section">
+            <h3>Articles</h3>
+            <div id="articles" class="articles"></div>
+          </section>
+          <section class="section">
+            <h3>Relationship Graph</h3>
+            <div class="graph-wrap">
+              <svg id="graph" role="img" aria-label="온톨로지 관계도"></svg>
+            </div>
+          </section>
+        </div>
+
+        <div>
+          <section class="section">
+            <h3>Entities</h3>
+            <div id="entities" class="entity-list"></div>
+          </section>
+          <section class="section">
+            <h3>Image Prompts</h3>
+            <div id="prompts" class="prompt-list"></div>
+          </section>
+          <section class="section">
+            <h3>LLM Wiki Nodes</h3>
+            <div id="wikiNodes"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // openchat-ontology-core:start
+    const SAMPLE_CHAT = `[2026.07.05 09:10] 모모: 오늘 Fable 워크플로우 써보니까 기사화 자동화는 꽤 되는데 근거 추적이 약하네요.
+[2026.07.05 09:12] 강산: 맞아요. LLM Wiki는 원문 메시지 ID랑 Claim을 같이 저장해야 재검증이 가능해요.
+[2026.07.05 09:13] 서윤: Codex로 하네스 돌리면 매일 오픈채팅 요약, 관계도, 썸네일까지 뽑을 수 있지 않을까요?
+[2026.07.05 09:18] 모모: 다만 카카오 오픈챗 개인정보 익명화가 먼저예요. 닉네임도 해시 처리해야 합니다.
+[2026.07.05 09:21] 리온: 그래프는 처음부터 Neo4j 말고 Postgres edge 테이블로 시작해도 충분해요.
+[2026.07.05 09:24] 강산: 토픽은 Fable, Codex, 하네스, 개인정보, Postgres 정도로 묶이면 오늘 기사 3개는 나오겠네요.
+[2026.07.05 09:30] 서윤: 이미지 카드는 기사 제목과 핵심 엔티티를 넣어서 OG 이미지처럼 만들면 공유가 쉬워요.`;
+
+    const ENTITY_RULES = [
+      { name: "Fable", type: "tool", terms: ["fable"] },
+      { name: "Codex", type: "tool", terms: ["codex"] },
+      { name: "LLM Wiki", type: "project", terms: ["llm wiki", "위키"] },
+      { name: "하네스", type: "concept", terms: ["하네스", "harness"] },
+      { name: "개인정보 익명화", type: "concept", terms: ["개인정보", "익명화", "해시"] },
+      { name: "Postgres", type: "tool", terms: ["postgres"] },
+      { name: "Neo4j", type: "tool", terms: ["neo4j"] },
+      { name: "관계도", type: "concept", terms: ["관계도", "그래프", "edge"] },
+      { name: "이미지 카드", type: "concept", terms: ["이미지", "썸네일", "og"] }
+    ];
+
+    const TOPIC_RULES = [
+      { id: "article-automation", title: "기사화 자동화와 근거 추적", terms: ["기사", "claim", "근거", "요약"] },
+      { id: "privacy", title: "오픈채팅 개인정보 익명화", terms: ["개인정보", "익명화", "닉네임", "해시"] },
+      { id: "ontology-graph", title: "온톨로지 그래프 저장 전략", terms: ["그래프", "관계도", "postgres", "neo4j", "edge"] },
+      { id: "visual-distribution", title: "이미지 카드와 공유 렌더링", terms: ["이미지", "썸네일", "og", "공유"] }
+    ];
+
+    function normalize(text) {
+      return text.toLowerCase();
+    }
+
+    function parseMessages(text) {
+      return text
+        .split(/\r?\n/)
+        .map((line, index) => {
+          const match = line.match(/^\[([^\]]+)\]\s*([^:]+):\s*(.+)$/);
+          return match ? {
+            id: `m${index + 1}`,
+            time: match[1],
+            author: `user-${hashName(match[2]).slice(0, 5)}`,
+            text: match[3]
+          } : null;
+        })
+        .filter(Boolean);
+    }
+
+    function hashName(name) {
+      let hash = 0;
+      for (let i = 0; i < name.length; i += 1) {
+        hash = ((hash << 5) - hash) + name.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash).toString(36);
+    }
+
+    function findEntities(messages) {
+      return ENTITY_RULES.map((rule) => {
+        const evidence = messages
+          .filter((message) => rule.terms.some((term) => normalize(message.text).includes(term)))
+          .map((message) => message.id);
+        return evidence.length ? { name: rule.name, type: rule.type, evidence } : null;
+      }).filter(Boolean);
+    }
+
+    function findTopics(messages) {
+      return TOPIC_RULES.map((rule) => {
+        const hits = messages.filter((message) => rule.terms.some((term) => normalize(message.text).includes(term)));
+        return hits.length ? {
+          id: rule.id,
+          title: rule.title,
+          messageIds: hits.map((message) => message.id),
+          summary: summarizeMessages(hits)
+        } : null;
+      }).filter(Boolean);
+    }
+
+    function summarizeMessages(messages) {
+      const text = messages.map((message) => message.text).join(" ");
+      const sentence = text.split(/[.!?。]\s*/)[0] || text;
+      return sentence.length > 120 ? `${sentence.slice(0, 117)}...` : sentence;
+    }
+
+    function buildEdges(entities, topics) {
+      const edges = [];
+      topics.forEach((topic) => {
+        entities.forEach((entity) => {
+          const shared = entity.evidence.some((id) => topic.messageIds.includes(id));
+          if (shared) edges.push({ from: topic.title, to: entity.name, label: "mentions" });
+        });
+      });
+      entities.forEach((entity) => {
+        if (entity.name !== "LLM Wiki" && entity.evidence.some((id) => entities.find((item) => item.name === "LLM Wiki")?.evidence.includes(id))) {
+          edges.push({ from: "LLM Wiki", to: entity.name, label: "relates" });
+        }
+      });
+      return uniqueEdges(edges);
+    }
+
+    function uniqueEdges(edges) {
+      const seen = new Set();
+      return edges.filter((edge) => {
+        const key = `${edge.from}|${edge.to}|${edge.label}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    function buildArticles(topics, entities) {
+      return topics.map((topic) => {
+        const linked = entities.filter((entity) => entity.evidence.some((id) => topic.messageIds.includes(id)));
+        return {
+          title: topic.title,
+          summary: topic.summary,
+          tags: linked.map((entity) => entity.name).slice(0, 5),
+          imagePrompt: `editorial knowledge wiki thumbnail, Korean AI community, ${topic.title}, entities: ${linked.map((entity) => entity.name).join(", ") || "open chat"}, clean diagram style`
+        };
+      });
+    }
+
+    function extractOntology(text) {
+      const messages = parseMessages(text);
+      const entities = findEntities(messages);
+      const topics = findTopics(messages);
+      const edges = buildEdges(entities, topics);
+      const articles = buildArticles(topics, entities);
+      return { messages, topics, entities, edges, articles };
+    }
+
+    function runSelfCheck() {
+      const result = extractOntology(SAMPLE_CHAT);
+      console.assert(result.messages.length === 7, "expected parsed messages");
+      console.assert(result.entities.some((entity) => entity.name === "LLM Wiki"), "expected LLM Wiki entity");
+      console.assert(result.articles.length >= 3, "expected generated articles");
+      console.assert(result.edges.length > 0, "expected graph edges");
+      return result.messages.length === 7 &&
+        result.entities.some((entity) => entity.name === "LLM Wiki") &&
+        result.articles.length >= 3 &&
+        result.edges.length > 0;
+    }
+
+    window.OpenChatOntologyWiki = { SAMPLE_CHAT, extractOntology, runSelfCheck };
+    // openchat-ontology-core:end
+
+    const els = {
+      input: document.getElementById("chatInput"),
+      sample: document.getElementById("loadSample"),
+      analyze: document.getElementById("analyze"),
+      status: document.getElementById("status"),
+      articles: document.getElementById("articles"),
+      entities: document.getElementById("entities"),
+      prompts: document.getElementById("prompts"),
+      wikiNodes: document.getElementById("wikiNodes"),
+      graph: document.getElementById("graph"),
+      messageCount: document.getElementById("messageCount"),
+      entityCount: document.getElementById("entityCount"),
+      edgeCount: document.getElementById("edgeCount")
+    };
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function render(result) {
+      els.messageCount.textContent = result.messages.length;
+      els.entityCount.textContent = result.entities.length;
+      els.edgeCount.textContent = result.edges.length;
+      els.status.textContent = result.messages.length ? "분석 완료" : "분석할 대화가 없습니다";
+
+      els.articles.innerHTML = result.articles.map((article) => `
+        <article class="article">
+          <strong>${escapeHtml(article.title)}</strong>
+          <p>${escapeHtml(article.summary)}</p>
+          <footer>${article.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</footer>
+        </article>
+      `).join("") || `<p class="sub">대화에서 기사 토픽을 찾지 못했습니다.</p>`;
+
+      els.entities.innerHTML = result.entities.map((entity) => `
+        <div class="entity" data-type="${escapeHtml(entity.type)}">
+          <b>${escapeHtml(entity.name)}</b>
+          <small>${escapeHtml(entity.type)} · evidence ${escapeHtml(entity.evidence.join(", "))}</small>
+        </div>
+      `).join("") || `<p class="sub">엔티티가 없습니다.</p>`;
+
+      els.prompts.innerHTML = result.articles.map((article) => `
+        <div class="prompt">
+          <b>${escapeHtml(article.title)}</b>
+          <small>${escapeHtml(article.imagePrompt)}</small>
+        </div>
+      `).join("") || `<p class="sub">이미지 프롬프트가 없습니다.</p>`;
+
+      els.wikiNodes.innerHTML = result.entities.map((entity) => `
+        <div class="wiki-node">
+          <b>${escapeHtml(entity.name)}</b>
+          <code>type: ${escapeHtml(entity.type)}
+evidence: ${escapeHtml(entity.evidence.join(", "))}
+relations: ${escapeHtml(result.edges.filter((edge) => edge.from === entity.name || edge.to === entity.name).length)}</code>
+        </div>
+      `).join("") || `<p class="sub">위키 노드가 없습니다.</p>`;
+
+      renderGraph(result);
+    }
+
+    function renderGraph(result) {
+      const nodes = [
+        ...result.topics.map((topic) => ({ id: topic.title, type: "topic" })),
+        ...result.entities.map((entity) => ({ id: entity.name, type: entity.type }))
+      ];
+      const uniqueNodes = nodes.filter((node, index) => nodes.findIndex((item) => item.id === node.id) === index);
+      const width = 760;
+      const height = 430;
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const radius = 155;
+      const positions = new Map(uniqueNodes.map((node, index) => {
+        const angle = (Math.PI * 2 * index) / Math.max(uniqueNodes.length, 1) - Math.PI / 2;
+        return [node.id, {
+          x: centerX + Math.cos(angle) * radius,
+          y: centerY + Math.sin(angle) * radius,
+          type: node.type
+        }];
+      }));
+
+      const edgeSvg = result.edges.map((edge) => {
+        const from = positions.get(edge.from);
+        const to = positions.get(edge.to);
+        if (!from || !to) return "";
+        return `<line class="edge" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"></line>`;
+      }).join("");
+
+      const nodeSvg = uniqueNodes.map((node) => {
+        const pos = positions.get(node.id);
+        const color = node.type === "topic" ? "#315f8f" : node.type === "tool" ? "#2f6f61" : node.type === "project" ? "#9b4d3d" : "#b88a31";
+        return `<g class="node" transform="translate(${pos.x}, ${pos.y})">
+          <circle r="22" fill="${color}"></circle>
+          <text x="0" y="42" text-anchor="middle">${escapeHtml(node.id).slice(0, 16)}</text>
+        </g>`;
+      }).join("");
+
+      els.graph.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      els.graph.innerHTML = `${edgeSvg}${nodeSvg}`;
+    }
+
+    function analyze() {
+      render(extractOntology(els.input.value));
+    }
+
+    els.sample.addEventListener("click", () => {
+      els.input.value = SAMPLE_CHAT;
+      analyze();
+    });
+    els.analyze.addEventListener("click", analyze);
+    els.input.value = SAMPLE_CHAT;
+    analyze();
+  </script>
+</body>
+</html>
